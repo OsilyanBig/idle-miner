@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Idle Miner - Tıklama Madenci ⛏️</title>
+<style>
+/* ===== RESET & BASE ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  overflow-x: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== CSS DEĞİŞKENLERİ ===== */
+:root {
+  --bg-layer1: #2c1810;
+  --bg-layer2: #3a2520;
+  --bg-layer3: #4a3000;
+  --bg-layer4: #1a1a3a;
+  --gold: #ffd700;
+  --diamond: #00d4ff;
+  --energy: #ff6b00;
+  --card-bg: rgba(255,255,255,0.08);
+  --card-hover: rgba(255,255,255,0.15);
+  --success: #4caf50;
+  --danger: #ff4444;
+  --text: #f0e6d3;
+  --text-dim: #a09080;
+}
+
+body {
+  background: var(--bg-layer1);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  transition: background 1s ease;
+}
+
+/* ===== PARTİKÜL ARKA PLAN ===== */
+#particles-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== ÜST DURUM ÇUBUĞU ===== */
+.status-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border-bottom: 1px solid rgba(255,215,0,0.2);
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.status-item .emoji { font-size: 18px; }
+.status-item .value { color: var(--gold); }
+.status-item .value.diamond { color: var(--diamond); }
+.status-item .value.energy { color: var(--energy); }
+
+/* ===== ANA İÇERİK ===== */
+.game-container {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+  max-width: 600px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ===== SEKMELİ NAV ===== */
+.tab-nav {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-nav::-webkit-scrollbar { display: none; }
+.tab-btn {
+  flex: 1;
+  min-width: 70px;
+  padding: 8px 6px;
+  border: none;
+  background: var(--card-bg);
+  color: var(--text-dim);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  background: linear-gradient(135deg, rgba(255,215,0,0.3), rgba(255,215,0,0.1));
+  color: var(--gold);
+  box-shadow: 0 0 15px rgba(255,215,0,0.2);
+}
+.tab-btn:hover { background: var(--card-hover); }
+
+/* ===== SEKMELİ İÇERİKLER ===== */
+.tab-content { display: none; width: 100%; }
+.tab-content.active { display: flex; flex-direction: column; align-items: center; }
+
+/* ===== MADEN ALANI ===== */
+.mine-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0;
+  width: 100%;
+}
+.layer-info {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  text-align: center;
+}
+.layer-info span { color: var(--gold); font-weight: 700; }
+
+.mine-rock {
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 80px;
+  cursor: pointer;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.1), transparent 60%);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 0 40px rgba(255,255,255,0.05);
+  transition: transform 0.1s;
+  position: relative;
+}
+.mine-rock:active { transform: scale(0.92); }
+.mine-rock.shake {
+  animation: rockShake 0.15s ease-in-out;
+}
+
+@keyframes rockShake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-4px) rotate(-2deg); }
+  75% { transform: translateX(4px) rotate(2deg); }
+}
+
+/* ===== UÇAN YAZI ===== */
+.floating-text {
+  position: absolute;
+  pointer-events: none;
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--gold);
+  text-shadow: 0 0 6px rgba(255,215,0,0.6);
+  animation: floatUp 1s ease-out forwards;
+  z-index: 50;
+}
+.floating-text.diamond { color: var(--diamond); text-shadow: 0 0 6px rgba(0,212,255,0.6); }
+.floating-text.critical { color: #ff4444; font-size: 26px; text-shadow: 0 0 10px rgba(255,68,68,0.6); }
+
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+}
+
+/* ===== KAZANÇ BİLGİSİ ===== */
+.earnings-info {
+  text-align: center;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.earnings-info .highlight { color: var(--gold); font-weight: 700; }
+
+/* ===== DİNAMİT BUTONU ===== */
+.dynamite-btn {
+  margin: 8px 0;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ff4444, #cc0000);
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 4px 15px rgba(255,0,0,0.3);
+}
+.dynamite-btn:disabled {
+  background: #444;
+  color: #777;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.dynamite-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255,0,0,0.5);
+}
+
+/* ===== UPGRADE KARTLARI ===== */
+.upgrades-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 20px;
+}
+.upgrade-card {
+  background: var(--card-bg);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.3s;
+  cursor: pointer;
+}
+.upgrade-card:hover { background: var(--card-hover); transform: translateY(-1px); }
+.upgrade-card.affordable { border-color: rgba(255,215,0,0.3); }
+.upgrade-card.max-level { opacity: 0.5; cursor: default; border-color: rgba(76,175,80,0.3); }
+
+.upgrade-icon { font-size: 36px; min-width: 44px; text-align: center; }
+.upgrade-info { flex: 1; min-width: 0; }
+.upgrade-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.upgrade-desc { font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+.upgrade-level { font-size: 11px; color: var(--gold); }
+.upgrade-cost {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+  text-align: right;
+}
+.upgrade-cost.cant-afford { color: var(--danger); }
+
+/* ===== MADEN KATMANLARI ===== */
+.layers-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 20px;
+}
+.layer-card {
+  background: var(--card-bg);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+  padding: 14px;
+  transition: all 0.3s;
+}
+.layer-card.current {
+  border-color: rgba(255,215,0,0.4);
+  box-shadow: 0 0 20px rgba(255,215,0,0.1);
+}
+.layer-card.locked { opacity: 0.6; }
+.layer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.layer-title { font-weight: 700; font-size: 15px; }
+.layer-depth { font-size: 12px; color: var(--text-dim); }
+.layer-multiplier { font-size: 12px; color: var(--gold); margin-bottom: 6px; }
+.layer-btn {
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.layer-btn.unlock {
+  background: linear-gradient(135deg, var(--gold), #ff8c00);
+  color: #1a1a1a;
+}
+.layer-btn.unlock:disabled {
+  background: #444;
+  color: #777;
+  cursor: not-allowed;
+}
+.layer-btn.select {
+  background: linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,215,0,0.05));
+  color: var(--gold);
+  border: 1px solid rgba(255,215,0,0.3);
+}
+.layer-btn.active-layer {
+  background: var(--success);
+  color: white;
+  cursor: default;
+}
+
+/* ===== PRESTİGE ===== */
+.prestige-section {
+  width: 100%;
+  text-align: center;
+  padding: 20px 10px;
+}
+.prestige-info {
+  background: var(--card-bg);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.prestige-multiplier {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--gold);
+  margin: 10px 0;
+}
+.prestige-count {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.prestige-desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin-top: 10px;
+}
+.prestige-btn {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: linear-gradient(135deg, #9c27b0, #6a0dad);
+  color: white;
+  box-shadow: 0 4px 20px rgba(156,39,176,0.4);
+}
+.prestige-btn:disabled {
+  background: #333;
+  color: #666;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.prestige-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(156,39,176,0.6);
+}
+
+/* ===== AYARLAR ===== */
+.settings-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+}
+.settings-btn {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: var(--card-bg);
+  color: var(--text);
+}
+.settings-btn:hover { background: var(--card-hover); }
+.settings-btn.danger { color: var(--danger); }
+.settings-btn.danger:hover { background: rgba(255,68,68,0.2); }
+
+.stats-grid {
+  background: var(--card-bg);
+  border-radius: 14px;
+  padding: 14px;
+}
+.stats-grid h3 {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--gold);
+}
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.stat-row .label { color: var(--text-dim); }
+.stat-row .val { color: var(--text); font-weight: 600; }
+
+/* ===== BİLDİRİM / TOAST ===== */
+.toast-container {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  width: 90%;
+  max-width: 400px;
+}
+.toast {
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.7s forwards;
+  border: 1px solid rgba(255,255,255,0.1);
+  pointer-events: auto;
+}
+.toast.gold { border-color: rgba(255,215,0,0.4); }
+.toast.diamond { border-color: rgba(0,212,255,0.4); }
+.toast.prestige { border-color: rgba(156,39,176,0.4); }
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-20px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toastOut {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+/* ===== OFFLİNE MODAL ===== */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.7);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.3s;
+}
+.modal {
+  background: #2a2a2a;
+  border-radius: 18px;
+  padding: 24px;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  border: 1px solid rgba(255,215,0,0.2);
+  animation: scaleIn 0.3s;
+}
+.modal h2 { font-size: 18px; margin-bottom: 10px; }
+.modal .modal-emoji { font-size: 48px; margin-bottom: 10px; }
+.modal .modal-amount { font-size: 28px; font-weight: 800; color: var(--gold); margin: 10px 0; }
+.modal .modal-time { font-size: 12px; color: var(--text-dim); margin-bottom: 14px; }
+.modal .modal-btn {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--gold), #ff8c00);
+  color: #1a1a1a;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ===== PATLAMA ANİMASYONU ===== */
+.explosion {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  z-index: 200;
+  animation: explode 0.8s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes explode {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  50% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+}
+
+/* ===== PROGRESS BAR ===== */
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.progress-bar .fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), #ff8c00);
+  border-radius: 3px;
+  transition: width 0.3s;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (min-width: 400px) {
+  .upgrades-grid { grid-template-columns: 1fr; }
+  .status-item { font-size: 15px; }
+  .mine-rock { width: 160px; height: 160px; font-size: 90px; }
+}
+@media (min-width: 500px) {
+  .status-bar { padding: 10px 20px; }
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,215,0,0.3); border-radius: 2px; }
+
+/* hidden utility */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Partikül Canvas -->
+<canvas id="particles-canvas"></canvas>
+
+<!-- Toast Bildirimleri -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Üst Durum Çubuğu -->
+<div class="status-bar">
+  <div class="status-item">
+    <span class="emoji">🪙</span>
+    <span class="value" id="gold-display">0</span>
+  </div>
+  <div class="status-item">
+    <span class="emoji">💎</span>
+    <span class="value diamond" id="diamond-display">0</span>
+  </div>
+  <div class="status-item">
+    <span class="emoji">⭐</span>
+    <span class="value energy" id="prestige-display">x1.0</span>
+  </div>
+</div>
+
+<!-- Ana Oyun Alanı -->
+<div class="game-container">
+
+  <!-- Sekme Navigasyonu -->
+  <div class="tab-nav">
+    <button class="tab-btn active" data-tab="mine">⛏️ Maden</button>
+    <button class="tab-btn" data-tab="upgrades">⬆️ Yükselt</button>
+    <button class="tab-btn" data-tab="layers">🗺️ Katman</button>
+    <button class="tab-btn" data-tab="prestige">🌟 Prestige</button>
+    <button class="tab-btn" data-tab="settings">⚙️ Ayar</button>
+  </div>
+
+  <!-- ===== MADEN SEKMESİ ===== -->
+  <div class="tab-content active" id="tab-mine">
+    <div class="mine-area">
+      <div class="layer-info">
+        📍 <span id="current-layer-name">Bakır Madeni</span> · Derinlik: <span id="current-depth">0m</span>
+      </div>
+
+      <!-- Kaya -->
+      <div class="mine-rock" id="mine-rock">🪨</div>
+
+      <div class="earnings-info">
+        Tıklama: <span class="highlight" id="click-power-display">+1</span> 🪙
+        &nbsp;|&nbsp;
+        Oto: <span class="highlight" id="auto-rate-display">0</span>/sn
+      </div>
+
+      <!-- Dinamit Butonu -->
+      <button class="dynamite-btn" id="dynamite-btn" disabled>
+        🧨 Dinamit Hazır!
+      </button>
+      <div id="dynamite-timer" style="font-size:11px;color:var(--text-dim);margin-top:4px;"></div>
+    </div>
+  </div>
+
+  <!-- ===== UPGRADE SEKMESİ ===== -->
+  <div class="tab-content" id="tab-upgrades">
+    <div class="upgrades-grid" id="upgrades-grid"></div>
+  </div>
+
+  <!-- ===== KATMAN SEKMESİ ===== -->
+  <div class="tab-content" id="tab-layers">
+    <div class="layers-list" id="layers-list"></div>
+  </div>
+
+  <!-- ===== PRESTİGE SEKMESİ ===== -->
+  <div class="tab-content" id="tab-prestige">
+    <div class="prestige-section">
+      <div class="prestige-info">
+        <div style="font-size:14px;color:var(--text-dim);">Mevcut Prestige Çarpanı</div>
+        <div class="prestige-multiplier" id="prestige-multiplier">x1.0</div>
+        <div class="prestige-count" id="prestige-count">Toplam 0 prestige yapıldı</div>
+        <div class="prestige-desc">
+          Prestige yaptığınızda tüm altınlarınız, yükseltmeleriniz ve katman ilerlemeleriniz sıfırlanır.
+          Ancak kalıcı olarak <strong>x1.5</strong> kazanç çarpanı elde edersiniz!
+          <br><br>Prestige için <strong>1.000.000 altın</strong> gereklidir.
+        </div>
+      </div>
+      <button class="prestige-btn" id="prestige-btn" disabled>
+        🌟 Prestige Yap (1M Altın Gerekli)
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== AYARLAR SEKMESİ ===== -->
+  <div class="tab-content" id="tab-settings">
+    <div class="settings-section">
+      <div class="stats-grid" id="stats-grid">
+        <h3>📊 İstatistikler</h3>
+        <div class="stat-row"><span class="label">Toplam Tıklama</span><span class="val" id="stat-clicks">0</span></div>
+        <div class="stat-row"><span class="label">Toplam Altın Kazanılan</span><span class="val" id="stat-total-gold">0</span></div>
+        <div class="stat-row"><span class="label">Toplam Elmas</span><span class="val" id="stat-total-diamonds">0</span></div>
+        <div class="stat-row"><span class="label">Kritik Tıklama</span><span class="val" id="stat-crits">0</span></div>
+        <div class="stat-row"><span class="label">Dinamit Kullanılan</span><span class="val" id="stat-dynamites">0</span></div>
+        <div class="stat-row"><span class="label">Oyun Süresi</span><span class="val" id="stat-playtime">0dk</span></div>
+      </div>
+      <button class="settings-btn" id="save-btn">💾 Oyunu Kaydet</button>
+      <button class="settings-btn danger" id="reset-btn">🗑️ Oyunu Sıfırla</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========================================================
+// =================== OYUN MOTORU ========================
+// ========================================================
+
+// --- Oyun Durumu ---
+const defaultState = () => ({
+  gold: 0,
+  diamonds: 0,
+  totalGoldEarned: 0,
+  totalDiamonds: 0,
+  totalClicks: 0,
+  totalCrits: 0,
+  totalDynamites: 0,
+  // Upgrades - seviyeler
+  clickPower: 1,       // tıklama gücü seviyesi
+  autoMiner: 0,        // otomatik kazıcı seviyesi
+  luckyClick: 0,       // şanslı tıklama seviyesi
+  diamondDetector: 0,  // elmas detektörü seviyesi
+  dynamite: 0,         // dinamit seviyesi
+  // Maden katmanı
+  currentLayer: 0,     // 0-3
+  unlockedLayers: [true, false, false, false],
+  // Prestige
+  prestigeCount: 0,
+  prestigeMultiplier: 1.0,
+  // Dinamit cooldown
+  dynamiteCooldown: 0,
+  // Zaman
+  lastSaveTime: Date.now(),
+  playStartTime: Date.now()
+});
+
+let game = defaultState();
+
+// --- Sabitler ---
+const LAYERS = [
+  { name: "Bakır Madeni",  depth: "0m",    mult: 1,   cost: 0,      emoji: "🟤", bg: "#2c1810" },
+  { name: "Gümüş Madeni",  depth: "100m",  mult: 3,   cost: 1000,   emoji: "⚪", bg: "#2a2a35" },
+  { name: "Altın Madeni",  depth: "500m",  mult: 8,   cost: 10000,  emoji: "🟡", bg: "#3a2800" },
+  { name: "Elmas Madeni",  depth: "1000m", mult: 25,  cost: 100000, emoji: "🔵", bg: "#0a1a3a" }
+];
+
+const UPGRADES = [
+  {
+    id: "clickPower",
+    name: "Tıklama Gücü",
+    emoji: "💪",
+    desc: "Her tıklamada daha fazla altın",
+    baseCost: 10,
+    costMult: 1.8,
+    maxLevel: 100,
+    effect: (lvl) => lvl + 1
+  },
+  {
+    id: "autoMiner",
+    name: "Otomatik Kazıcı",
+    emoji: "🤖",
+    desc: "Saniyede otomatik altın kazanır",
+    baseCost: 50,
+    costMult: 2.0,
+    maxLevel: 80,
+    effect: (lvl) => lvl * 2
+  },
+  {
+    id: "luckyClick",
+    name: "Şanslı Tıklama",
+    emoji: "🍀",
+    desc: "Tıklamada %5 ihtimalle 10x altın",
+    baseCost: 200,
+    costMult: 2.5,
+    maxLevel: 30,
+    effect: (lvl) => lvl
+  },
+  {
+    id: "diamondDetector",
+    name: "Elmas Detektörü",
+    emoji: "💎",
+    desc: "Tıklamada %2 ihtimalle elmas düşer",
+    baseCost: 500,
+    costMult: 3.0,
+    maxLevel: 20,
+    effect: (lvl) => lvl
+  },
+  {
+    id: "dynamite",
+    name: "Dinamit",
+    emoji: "🧨",
+    desc: "Her 30sn'de bir büyük patlama (50x kazanç)",
+    baseCost: 1000,
+    costMult: 3.5,
+    maxLevel: 15,
+    effect: (lvl) => lvl
+  }
+];
+
+// --- Yardımcı Fonksiyonlar ---
+
+/** Sayıyı güzel formata çevir */
+function formatNumber(num) {
+  if (num < 1000) return Math.floor(num).toString();
+  if (num < 1e6) return (num / 1e3).toFixed(1) + "K";
+  if (num < 1e9) return (num / 1e6).toFixed(2) + "M";
+  if (num < 1e12) return (num / 1e9).toFixed(2) + "B";
+  return (num / 1e12).toFixed(2) + "T";
+}
+
+/** Upgrade maliyetini hesapla */
+function getUpgradeCost(upgrade, level) {
+  return Math.floor(upgrade.baseCost * Math.pow(upgrade.costMult, level));
+}
+
+/** Mevcut tıklama gücünü hesapla */
+function getClickPower() {
+  const base = game.clickPower + 1; // +1 çünkü min 1
+  const layerMult = LAYERS[game.currentLayer].mult;
+  return Math.floor(base * layerMult * game.prestigeMultiplier);
+}
+
+/** Otomatik kazanç/saniye */
+function getAutoRate() {
+  if (game.autoMiner === 0) return 0;
+  const base = game.autoMiner * 2;
+  const layerMult = LAYERS[game.currentLayer].mult;
+  return Math.floor(base * layerMult * game.prestigeMultiplier);
+}
+
+/** Şanslı tıklama şansı (%5 per level, capped) */
+function getLuckyChance() {
+  return Math.min(game.luckyClick * 5, 75); // max %75
+}
+
+/** Elmas düşme şansı */
+function getDiamondChance() {
+  return Math.min(game.diamondDetector * 2, 40); // max %40
+}
+
+// --- DOM Referansları ---
+const dom = {
+  goldDisplay: document.getElementById('gold-display'),
+  diamondDisplay: document.getElementById('diamond-display'),
+  prestigeDisplay: document.getElementById('prestige-display'),
+  mineRock: document.getElementById('mine-rock'),
+  clickPowerDisplay: document.getElementById('click-power-display'),
+  autoRateDisplay: document.getElementById('auto-rate-display'),
+  dynamiteBtn: document.getElementById('dynamite-btn'),
+  dynamiteTimer: document.getElementById('dynamite-timer'),
+  currentLayerName: document.getElementById('current-layer-name'),
+  currentDepth: document.getElementById('current-depth'),
+  upgradesGrid: document.getElementById('upgrades-grid'),
+  layersList: document.getElementById('layers-list'),
+  prestigeMultiplier: document.getElementById('prestige-multiplier'),
+  prestigeCount: document.getElementById('prestige-count'),
+  prestigeBtn: document.getElementById('prestige-btn'),
+  toastContainer: document.getElementById('toast-container'),
+  particlesCanvas: document.getElementById('particles-canvas')
+};
+
+// --- Toast Bildirimi ---
+function showToast(message, type = '') {
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + type;
+  toast.textContent = message;
+  dom.toastContainer.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// --- Uçan Yazı Animasyonu ---
+function createFloatingText(text, x, y, type = '') {
+  const el = document.createElement('div');
+  el.className = 'floating-text ' + type;
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+// --- Patlama Efekti ---
+function createExplosion() {
+  const el = document.createElement('div');
+  el.className = 'explosion';
+  el.textContent = '💥';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+// ===== TIKLAMA MEKANİĞİ =====
+function handleClick(e) {
+  let earned = getClickPower();
+  let isCrit = false;
+  let isDiamond = false;
+
+  // Şanslı tıklama kontrolü
+  if (game.luckyClick > 0 && Math.random() * 100 < getLuckyChance()) {
+    earned *= 10;
+    isCrit = true;
+    game.totalCrits++;
+  }
+
+  // Altın ekle
+  game.gold += earned;
+  game.totalGoldEarned += earned;
+  game.totalClicks++;
+
+  // Elmas kontrolü
+  if (game.diamondDetector > 0 && Math.random() * 100 < getDiamondChance()) {
+    const diamondAmount = 1 + Math.floor(game.diamondDetector / 5);
+    game.diamonds += diamondAmount;
+    game.totalDiamonds += diamondAmount;
+    isDiamond = true;
+  }
+
+  // Animasyon - kaya sarsılma
+  dom.mineRock.classList.remove('shake');
+  void dom.mineRock.offsetWidth; // reflow trick
+  dom.mineRock.classList.add('shake');
+
+  // Uçan yazı
+  const rect = dom.mineRock.getBoundingClientRect();
+  const offsetX = (Math.random() - 0.5) * 60;
+  const offsetY = (Math.random() - 0.5) * 30;
+
+  if (isCrit) {
+    createFloatingText(`+${formatNumber(earned)} 🪙 KRİTİK!`, rect.left + rect.width/2 + offsetX - 40, rect.top + offsetY, 'critical');
+  } else {
+    createFloatingText(`+${formatNumber(earned)}`, rect.left + rect.width/2 + offsetX - 15, rect.top + offsetY);
+  }
+
+  if (isDiamond) {
+    setTimeout(() => {
+      createFloatingText('+💎', rect.left + rect.width/2 + offsetX + 20, rect.top + offsetY - 20, 'diamond');
+    }, 100);
+  }
+
+  updateUI();
+}
+
+// Tıklama olaylarını bağla (hem mouse hem touch)
+dom.mineRock.addEventListener('click', handleClick);
+
+// ===== DİNAMİT SİSTEMİ =====
+let dynamiteCooldownTimer = 0;
+const DYNAMITE_COOLDOWN = 30; // saniye
+
+function useDynamite() {
+  if (game.dynamite === 0 || dynamiteCooldownTimer > 0) return;
+
+  const basePower = getClickPower();
+  const earned = basePower * 50 * game.dynamite;
+
+  game.gold += earned;
+  game.totalGoldEarned += earned;
+  game.totalDynamites++;
+
+  // Efektler
+  createExplosion();
+  showToast(`🧨 DİNAMİT! +${formatNumber(earned)} altın!`, 'gold');
+
+  // Cooldown başlat
+  dynamiteCooldownTimer = DYNAMITE_COOLDOWN;
+  dom.dynamiteBtn.disabled = true;
+
+  updateUI();
+}
+
+dom.dynamiteBtn.addEventListener('click', useDynamite);
+
+// ===== UPGRADE SİSTEMİ =====
+function buyUpgrade(upgradeId) {
+  const upgrade = UPGRADES.find(u => u.id === upgradeId);
+  if (!upgrade) return;
+
+  const currentLevel = game[upgradeId];
+  if (currentLevel >= upgrade.maxLevel) {
+    showToast('⚠️ Maksimum seviyeye ulaşıldı!');
+    return;
+  }
+
+  const cost = getUpgradeCost(upgrade, currentLevel);
+  if (game.gold < cost) {
+    showToast('❌ Yeterli altın yok!');
+    return;
+  }
+
+  game.gold -= cost;
+  game[upgradeId]++;
+
+  showToast(`⬆️ ${upgrade.name} seviye ${game[upgradeId]}!`, 'gold');
+  updateUI();
+  renderUpgrades();
+}
+
+function renderUpgrades() {
+  dom.upgradesGrid.innerHTML = '';
+
+  UPGRADES.forEach(upgrade => {
+    const level = game[upgrade.id];
+    const isMaxed = level >= upgrade.maxLevel;
+    const cost = isMaxed ? 0 : getUpgradeCost(upgrade, level);
+    const canAfford = game.gold >= cost && !isMaxed;
+
+    const card = document.createElement('div');
+    card.className = 'upgrade-card' + (canAfford ? ' affordable' : '') + (isMaxed ? ' max-level' : '');
+
+    let effectText = '';
+    switch(upgrade.id) {
+      case 'clickPower': effectText = `Güç: ${getClickPower()} /tıklama`; break;
+      case 'autoMiner': effectText = `Hız: ${getAutoRate()} /sn`; break;
+      case 'luckyClick': effectText = `Şans: %${getLuckyChance()} → 10x`; break;
+      case 'diamondDetector': effectText = `Şans: %${getDiamondChance()} elmas`; break;
+      case 'dynamite': effectText = `Güç: ${50 * Math.max(1, level)}x`; break;
+    }
+
+    card.innerHTML = `
+      <div class="upgrade-icon">${upgrade.emoji}</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">${upgrade.name}</div>
+        <div class="upgrade-desc">${upgrade.desc}</div>
+        <div class="upgrade-level">Sv. ${level}/${upgrade.maxLevel} · ${effectText}</div>
+      </div>
+      <div class="upgrade-cost ${canAfford ? '' : 'cant-afford'}">
+        ${isMaxed ? '✅ MAX' : `🪙 ${formatNumber(cost)}`}
+      </div>
+    `;
+
+    if (!isMaxed) {
+      card.addEventListener('click', () => buyUpgrade(upgrade.id));
+    }
+
+    dom.upgradesGrid.appendChild(card);
+  });
+}
+
+// ===== KATMAN SİSTEMİ =====
+function renderLayers() {
+  dom.layersList.innerHTML = '';
+
+  LAYERS.forEach((layer, index) => {
+    const isUnlocked = game.unlockedLayers[index];
+    const isCurrent = game.currentLayer === index;
+    const canAfford = game.gold >= layer.cost;
+
+    const card = document.createElement('div');
+    card.className = 'layer-card' + (isCurrent ? ' current' : '') + (!isUnlocked ? ' locked' : '');
+
+    let btnHTML = '';
+    if (!isUnlocked) {
+      btnHTML = `<button class="layer-btn unlock" ${canAfford ? '' : 'disabled'} data-layer="${index}">
+        🔓 Aç (🪙 ${formatNumber(layer.cost)})
+      </button>`;
+    } else if (isCurrent) {
+      btnHTML = `<button class="layer-btn active-layer">✅ Aktif Katman</button>`;
+    } else {
+      btnHTML = `<button class="layer-btn select" data-layer="${index}">📍 Bu Katmana Git</button>`;
+    }
+
+    card.innerHTML = `
+      <div class="layer-header">
+        <div class="layer-title">${layer.emoji} ${layer.name}</div>
+        <div class="layer-depth">📏 ${layer.depth}</div>
+      </div>
+      <div class="layer-multiplier">Kazanç çarpanı: x${layer.mult}</div>
+      ${btnHTML}
+    `;
+
+    // Buton olayları
+    const btn = card.querySelector('.layer-btn');
+    if (!isUnlocked && canAfford) {
+      btn.addEventListener('click', () => unlockLayer(index));
+    } else if (isUnlocked && !isCurrent) {
+      btn.addEventListener('click', () => selectLayer(index));
+    }
+
+    dom.layersList.appendChild(card);
+  });
+}
+
+function unlockLayer(index) {
+  const cost = LAYERS[index].cost;
+  if (game.gold < cost) return;
+
+  game.gold -= cost;
+  game.unlockedLayers[index] = true;
+  game.currentLayer = index;
+
+  showToast(`🗺️ ${LAYERS[index].name} açıldı!`, 'gold');
+  updateLayerVisuals();
+  renderLayers();
+  updateUI();
+}
+
+function selectLayer(index) {
+  if (!game.unlockedLayers[index]) return;
+  game.currentLayer = index;
+  updateLayerVisuals();
+  renderLayers();
+  updateUI();
+  showToast(`📍 ${LAYERS[index].name} katmanına geçildi!`);
+}
+
+function updateLayerVisuals() {
+  const layer = LAYERS[game.currentLayer];
+  document.body.style.background = layer.bg;
+  dom.currentLayerName.textContent = layer.name;
+  dom.currentDepth.textContent = layer.depth;
+
+  // Kaya emojisini değiştir
+  const rockEmojis = ['🪨', '🪨', '🪙', '💎'];
+  dom.mineRock.textContent = rockEmojis[game.currentLayer];
+}
+
+// ===== PRESTİGE SİSTEMİ =====
+function doPrestige() {
+  if (game.gold < 1000000) {
+    showToast('❌ Prestige için 1M altın gerekli!');
+    return;
+  }
+
+  if (!confirm('⚠️ Prestige yapılacak! Tüm ilerlemeniz sıfırlanacak ama kalıcı x1.5 çarpan kazanacaksınız. Emin misiniz?')) {
+    return;
+  }
+
+  const newPrestigeCount = game.prestigeCount + 1;
+  const newMultiplier = parseFloat((game.prestigeMultiplier * 1.5).toFixed(2));
+  const totalDiamonds = game.diamonds; // elmaslar korunur
+  const totalDiamondsEarned = game.totalDiamonds;
+  const playStartTime = game.playStartTime;
+
+  // Oyunu sıfırla
+  game = defaultState();
+
+  // Prestige değerlerini geri yükle
+  game.prestigeCount = newPrestigeCount;
+  game.prestigeMultiplier = newMultiplier;
+  game.diamonds = totalDiamonds;
+  game.totalDiamonds = totalDiamondsEarned;
+  game.playStartTime = playStartTime;
+
+  showToast(`🌟 Prestige #${newPrestigeCount}! Çarpan: x${newMultiplier}`, 'prestige');
+  createExplosion();
+
+  updateLayerVisuals();
+  updateUI();
+  renderUpgrades();
+  renderLayers();
+  saveGame();
+}
+
+dom.prestigeBtn.addEventListener('click', doPrestige);
+
+// ===== KAYIT / YÜKLEME =====
+function saveGame() {
+  game.lastSaveTime = Date.now();
+  try {
+    localStorage.setItem('idleMinerSave', JSON.stringify(game));
+  } catch(e) {
+    console.warn('Kayıt hatası:', e);
+  }
+}
+
+function loadGame() {
+  try {
+    const data = localStorage.getItem('idleMinerSave');
+    if (data) {
+      const loaded = JSON.parse(data);
+      // Eksik alanları default ile doldur
+      const def = defaultState();
+      for (const key in def) {
+        if (!(key in loaded)) {
+          loaded[key] = def[key];
+        }
+      }
+      game = loaded;
+      return true;
+    }
+  } catch(e) {
+    console.warn('Yükleme hatası:', e);
+  }
+  return false;
+}
+
+function resetGame() {
+  if (!confirm('⚠️ Tüm ilerlemeniz silinecek! Emin misiniz?')) return;
+  if (!confirm('🗑️ Son şans! Gerçekten sıfırlamak istiyor musunuz?')) return;
+
+  localStorage.removeItem('idleMinerSave');
+  game = defaultState();
+  dynamiteCooldownTimer = 0;
+
+  showToast('🗑️ Oyun sıfırlandı!');
+  updateLayerVisuals();
+  updateUI();
+  renderUpgrades();
+  renderLayers();
+}
+
+document.getElementById('save-btn').addEventListener('click', () => {
+  saveGame();
+  showToast('💾 Oyun kaydedildi!');
+});
+document.getElementById('reset-btn').addEventListener('click', resetGame);
+
+// ===== OFFLİNE KAZANÇ =====
+function calculateOfflineEarnings() {
+  if (!game.lastSaveTime) return;
+
+  const now = Date.now();
+  const elapsed = (now - game.lastSaveTime) / 1000; // saniye
+
+  if (elapsed < 10) return; // 10 saniyeden azsa gösterme
+
+  const autoRate = getAutoRate();
+  if (autoRate <= 0) return;
+
+  // Maksimum 24 saat offline kazanç
+  const cappedElapsed = Math.min(elapsed, 86400);
+  const earned = Math.floor(autoRate * cappedElapsed * 0.5); // %50 offline verimlilik
+
+  if (earned <= 0) return;
+
+  game.gold += earned;
+  game.totalGoldEarned += earned;
+
+  // Modal göster
+  showOfflineModal(earned, cappedElapsed);
+}
+
+function showOfflineModal(earned, seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  let timeText = '';
+  if (hours > 0) timeText += `${hours} saat `;
+  if (mins > 0) timeText += `${mins} dakika`;
+  if (!timeText) timeText = `${Math.floor(seconds)} saniye`;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-emoji">⛏️</div>
+      <h2>Tekrar Hoşgeldin!</h2>
+      <div class="modal-time">Siz yokken (${timeText})</div>
+      <div class="modal-amount">+${formatNumber(earned)} 🪙</div>
+      <button class="modal-btn" id="offline-ok-btn">Harika! Madene Dön</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  document.getElementById('offline-ok-btn').addEventListener('click', () => {
+    overlay.remove();
+  });
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+
+// ===== SEKME SİSTEMİ =====
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    // Aktif sekme kaldır
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+    // Yeni sekmeyi aktif et
+    btn.classList.add('active');
+    const tabId = 'tab-' + btn.dataset.tab;
+    document.getElementById(tabId).classList.add('active');
+
+    // İçerikleri güncelle
+    if (btn.dataset.tab === 'upgrades') renderUpgrades();
+    if (btn.dataset.tab === 'layers') renderLayers();
+    if (btn.dataset.tab === 'settings') updateStats();
+  });
+});
+
+// ===== UI GÜNCELLEME =====
+function updateUI() {
+  dom.goldDisplay.textContent = formatNumber(game.gold);
+  dom.diamondDisplay.textContent = formatNumber(game.diamonds);
+  dom.prestigeDisplay.textContent = 'x' + game.prestigeMultiplier.toFixed(1);
+  dom.clickPowerDisplay.textContent = '+' + formatNumber(getClickPower());
+  dom.autoRateDisplay.textContent = formatNumber(getAutoRate());
+
+  // Prestige
+  dom.prestigeMultiplier.textContent = 'x' + game.prestigeMultiplier.toFixed(1);
+  dom.prestigeCount.textContent = `Toplam ${game.prestigeCount} prestige yapıldı`;
+  dom.prestigeBtn.disabled = game.gold < 1000000;
+
+  // Dinamit
+  if (game.dynamite > 0) {
+    dom.dynamiteBtn.classList.remove('hidden');
+    dom.dynamiteTimer.classList.remove('hidden');
+    if (dynamiteCooldownTimer > 0) {
+      dom.dynamiteBtn.disabled = true;
+      dom.dynamiteBtn.textContent = `🧨 Bekleniyor... (${Math.ceil(dynamiteCooldownTimer)}s)`;
+    } else {
+      dom.dynamiteBtn.disabled = false;
+      dom.dynamiteBtn.textContent = '🧨 Dinamit Patlat!';
+    }
+  } else {
+    dom.dynamiteBtn.classList.add('hidden');
+    dom.dynamiteTimer.classList.add('hidden');
+  }
+}
+
+function updateStats() {
+  document.getElementById('stat-clicks').textContent = formatNumber(game.totalClicks);
+  document.getElementById('stat-total-gold').textContent = formatNumber(game.totalGoldEarned);
+  document.getElementById('stat-total-diamonds').textContent = formatNumber(game.totalDiamonds);
+  document.getElementById('stat-crits').textContent = formatNumber(game.totalCrits);
+  document.getElementById('stat-dynamites').textContent = formatNumber(game.totalDynamites);
+
+  const elapsed = Math.floor((Date.now() - game.playStartTime) / 60000);
+  const hours = Math.floor(elapsed / 60);
+  const mins = elapsed % 60;
+  document.getElementById('stat-playtime').textContent = hours > 0 ? `${hours}sa ${mins}dk` : `${mins}dk`;
+}
+
+// ===== PARTİKÜL SİSTEMİ =====
+const canvas = dom.particlesCanvas;
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function initParticles() {
+  particles = [];
+  const count = Math.min(40, Math.floor(window.innerWidth / 20));
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 2 + 0.5,
+      speedY: Math.random() * 0.3 + 0.1,
+      speedX: (Math.random() - 0.5) * 0.2,
+      opacity: Math.random() * 0.3 + 0.1,
+      color: Math.random() > 0.7 ? '#ffd700' : '#ffffff'
+    });
+  }
+}
+initParticles();
+
+function drawParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.opacity;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hareket
+    p.y -= p.speedY;
+    p.x += p.speedX;
+
+    // Ekrandan çıkınca sıfırla
+    if (p.y < -5) {
+      p.y = canvas.height + 5;
+      p.x = Math.random() * canvas.width;
+    }
+    if (p.x < -5) p.x = canvas.width + 5;
+    if (p.x > canvas.width + 5) p.x = -5;
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ===== ANA OYUN DÖNGÜSÜ =====
+let lastTime = 0;
+let autoAccumulator = 0;
+let saveAccumulator = 0;
+let dynamiteAccumulator = 0;
+
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const delta = (timestamp - lastTime) / 1000; // saniye
+  lastTime = timestamp;
+
+  // Cap delta to prevent huge jumps
+  const cappedDelta = Math.min(delta, 0.1);
+
+  // Otomatik kazanç
+  const autoRate = getAutoRate();
+  if (autoRate > 0) {
+    autoAccumulator += autoRate * cappedDelta;
+    if (autoAccumulator >= 1) {
+      const earned = Math.floor(autoAccumulator);
+      game.gold += earned;
+      game.totalGoldEarned += earned;
+      autoAccumulator -= earned;
+    }
+  }
+
+  // Dinamit cooldown
+  if (dynamiteCooldownTimer > 0) {
+    dynamiteCooldownTimer -= cappedDelta;
+    if (dynamiteCooldownTimer <= 0) {
+      dynamiteCooldownTimer = 0;
+      if (game.dynamite > 0) {
+        showToast('🧨 Dinamit hazır!');
+      }
+    }
+  }
+
+  // Otomatik kayıt (30 saniyede bir)
+  saveAccumulator += cappedDelta;
+  if (saveAccumulator >= 30) {
+    saveAccumulator = 0;
+    saveGame();
+  }
+
+  // UI güncelle (her frame)
+  updateUI();
+
+  // Partiküller
+  drawParticles();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ===== BAŞLATMA =====
+function init() {
+  const loaded = loadGame();
+
+  if (loaded) {
+    // Offline kazanç hesapla
+    calculateOfflineEarnings();
+  }
+
+  updateLayerVisuals();
+  renderUpgrades();
+  renderLayers();
+  updateUI();
+
+  // Oyun döngüsünü başlat
+  requestAnimationFrame(gameLoop);
+
+  // Sayfa kapatılınca kaydet
+  window.addEventListener('beforeunload', saveGame);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveGame();
+  });
+}
+
+// Oyunu başlat
+init();
+</script>
+</body>
+</html>
